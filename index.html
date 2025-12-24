@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Traditional vs Kaleido</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: #0a0a1a;
+            height: 100vh;
+            color: #fff;
+            overflow: hidden;
+        }
+        
+        .container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            height: 100vh;
+        }
+        
+        .side {
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .traditional {
+            background: linear-gradient(135deg, #1a0a0a, #0a0a1a);
+            border-right: 1px solid #333;
+        }
+        
+        .kaleido {
+            background: linear-gradient(135deg, #0a1a0a, #0a0a1a);
+        }
+        
+        .side-header {
+            position: absolute;
+            top: 20px;
+            left: 0;
+            right: 0;
+            text-align: center;
+            z-index: 10;
+        }
+        
+        .side-header h2 {
+            font-size: 1.3rem;
+            margin-bottom: 4px;
+        }
+        
+        .traditional .side-header h2 { color: #f87171; }
+        .kaleido .side-header h2 { color: #4ade80; }
+        
+        .side-header p {
+            color: #64748b;
+            font-size: 0.8rem;
+        }
+        
+        /* Chaos */
+        .chaos-container {
+            position: absolute;
+            top: 80px;
+            left: 20px;
+            right: 20px;
+            bottom: 140px;
+        }
+        
+        .chaos-dot {
+            position: absolute;
+            border-radius: 50%;
+            opacity: 0.6;
+            animation: float 10s infinite ease-in-out;
+        }
+        
+        @keyframes float {
+            0%, 100% { transform: translate(0, 0); }
+            33% { transform: translate(8px, -8px); }
+            66% { transform: translate(-6px, 6px); }
+        }
+        
+        .chaos-label {
+            position: absolute;
+            font-size: 0.55rem;
+            color: #64748b;
+            white-space: nowrap;
+        }
+        
+        /* Kaleido Canvas */
+        .kaleido-canvas {
+            position: absolute;
+            top: 70px;
+            left: 0;
+            right: 0;
+            bottom: 130px;
+            cursor: grab;
+        }
+        
+        .kaleido-inner {
+            position: absolute;
+            width: 2000px;
+            height: 1500px;
+            transform-origin: 0 0;
+        }
+        
+        .edges-svg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        
+        .edge-tp { stroke: #334155; stroke-width: 1.5; opacity: 0.4; }
+        .edge-tp.active { stroke: #4ade80; opacity: 0.7; }
+        
+        .edge-pq { stroke: #1e293b; stroke-width: 1; opacity: 0.25; }
+        .edge-pq.active { opacity: 0.5; }
+        
+        /* Nodes */
+        .tension-node {
+            position: absolute;
+            background: linear-gradient(135deg, #1e293b, #0f172a);
+            border: 2px solid #3b82f6;
+            border-radius: 10px;
+            padding: 10px 14px;
+            cursor: grab;
+            user-select: none;
+            text-align: center;
+            min-width: 120px;
+            transition: all 0.2s;
+        }
+        
+        .tension-node.learned {
+            background: rgba(74, 222, 128, 0.15);
+            border-color: #4ade80;
+            box-shadow: 0 0 15px rgba(74, 222, 128, 0.3);
+        }
+        
+        .tension-id {
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: #3b82f6;
+        }
+        
+        .tension-node.learned .tension-id { color: #4ade80; }
+        
+        .tension-name {
+            font-size: 0.65rem;
+            color: #94a3b8;
+            margin-top: 2px;
+        }
+        
+        .pov-node {
+            position: absolute;
+            background: #1e293b;
+            border: 2px solid #475569;
+            border-radius: 6px;
+            padding: 6px 10px;
+            cursor: grab;
+            user-select: none;
+            font-size: 0.7rem;
+            text-align: center;
+            transition: all 0.2s;
+        }
+        
+        .pov-node.active {
+            background: rgba(167, 139, 250, 0.15);
+            border-color: #a78bfa;
+        }
+        
+        .pov-power {
+            font-size: 0.6rem;
+            color: #4ade80;
+            margin-top: 2px;
+        }
+        
+        .q-dot {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 50%;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .q-dot:hover {
+            transform: scale(1.8);
+            z-index: 100;
+        }
+        
+        .q-dot.lit {
+            background: #4ade80;
+            border-color: #4ade80;
+            box-shadow: 0 0 6px rgba(74, 222, 128, 0.5);
+        }
+        
+        .q-dot.shared {
+            width: 12px;
+            height: 12px;
+            background: linear-gradient(135deg, #3b82f6, #a78bfa);
+        }
+        
+        .q-dot.shared.lit {
+            background: linear-gradient(135deg, #4ade80, #22d3ee);
+            border-color: #fff;
+        }
+        
+        /* Tooltip */
+        .tooltip {
+            position: fixed;
+            background: #1e293b;
+            border: 1px solid #475569;
+            border-radius: 6px;
+            padding: 8px 10px;
+            font-size: 0.75rem;
+            max-width: 250px;
+            z-index: 1000;
+            display: none;
+            pointer-events: none;
+        }
+        
+        .tooltip .q-text { color: #fff; margin-bottom: 4px; }
+        .tooltip .q-meta { color: #4ade80; font-size: 0.65rem; }
+        
+        /* Stats */
+        .stats-bar {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            right: 20px;
+            background: rgba(0,0,0,0.4);
+            border-radius: 8px;
+            padding: 12px 15px;
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+        }
+        
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.75rem;
+        }
+        
+        .stat-label { color: #64748b; }
+        .stat-value { font-weight: bold; }
+        
+        .traditional .stat-value { color: #f87171; }
+        .kaleido .stat-value { color: #4ade80; }
+        
+        /* Divider */
+        .divider {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: #1e293b;
+            border: 2px solid #475569;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: #64748b;
+            z-index: 100;
+        }
+        
+        .reduction {
+            position: fixed;
+            bottom: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(30, 41, 59, 0.95);
+            border: 1px solid #475569;
+            border-radius: 8px;
+            padding: 8px 20px;
+            text-align: center;
+            z-index: 100;
+        }
+        
+        .reduction .big {
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #4ade80;
+        }
+        
+        .reduction .sub {
+            font-size: 0.7rem;
+            color: #64748b;
+        }
+        
+        .layer-label {
+            position: absolute;
+            font-size: 0.6rem;
+            color: #475569;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Traditional Side -->
+        <div class="side traditional">
+            <div class="side-header">
+                <h2>Traditional Method</h2>
+                <p>Learn everything → Hope it applies</p>
+            </div>
+            <div class="chaos-container" id="chaosContainer"></div>
+            <div class="stats-bar">
+                <div class="stat-row">
+                    <span class="stat-label">Vocabulary</span>
+                    <span class="stat-value">5,000+</span>
+                </div>
+                <div class="stat-row">
+                    <span class="stat-label">Grammar</span>
+                    <span class="stat-value">50+</span>
+                </div>
+                <div class="stat-row">
+                    <span class="stat-label">Topics</span>
+                    <span class="stat-value">46+</span>
+                </div>
+                <div class="stat-row">
+                    <span class="stat-label">Path</span>
+                    <span class="stat-value">Random</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Kaleido Side -->
+        <div class="side kaleido">
+            <div class="side-header">
+                <h2>Kaleido Method</h2>
+                <p>Reverse-engineer → Learn what matters</p>
+            </div>
+            <div class="kaleido-canvas" id="kaleidoCanvas">
+                <div class="kaleido-inner" id="kaleidoInner">
+                    <svg class="edges-svg" id="edgesSvg"></svg>
+                    <div class="layer-label" style="left:30px;top:20px;">Tensions</div>
+                    <div class="layer-label" style="left:30px;top:200px;">Points of View</div>
+                    <div class="layer-label" style="left:30px;top:420px;">Questions</div>
+                </div>
+            </div>
+            <div class="stats-bar">
+                <div class="stat-row">
+                    <span class="stat-label">Tensions</span>
+                    <span class="stat-value">3</span>
+                </div>
+                <div class="stat-row">
+                    <span class="stat-label">POVs</span>
+                    <span class="stat-value">12</span>
+                </div>
+                <div class="stat-row">
+                    <span class="stat-label">Patterns</span>
+                    <span class="stat-value">~60</span>
+                </div>
+                <div class="stat-row">
+                    <span class="stat-label">Path</span>
+                    <span class="stat-value">Optimized</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="divider">VS</div>
+    <div class="reduction">
+        <div class="big">95% reduction</div>
+        <div class="sub">Same test coverage</div>
+    </div>
+    
+    <div class="tooltip" id="tooltip"></div>
+    
+    <script>
+        // === CHAOS SIDE ===
+        const chaos = document.getElementById('chaosContainer');
+        const categories = [
+            { color: '#f87171', count: 120 },
+            { color: '#fbbf24', count: 80 },
+            { color: '#a78bfa', count: 90 },
+            { color: '#60a5fa', count: 100 },
+            { color: '#fb7185', count: 60 },
+            { color: '#34d399', count: 50 },
+        ];
+        
+        categories.forEach(cat => {
+            for (let i = 0; i < cat.count; i++) {
+                const dot = document.createElement('div');
+                dot.className = 'chaos-dot';
+                const size = 3 + Math.random() * 8;
+                dot.style.cssText = `
+                    width:${size}px;height:${size}px;background:${cat.color};
+                    left:${Math.random()*94+3}%;top:${Math.random()*94+3}%;
+                    animation-delay:${Math.random()*10}s;
+                    opacity:${0.5 + Math.random()*0.5};
+                `;
+                chaos.appendChild(dot);
+            }
+        });
+        
+        // Topics - big visible labels
+        const topics = ['environment','technology','health','education','economy','culture','politics','transport','crime','media','food','travel','housing','sports','family','climate','business','science','art','music','law','history','geography','psychology','sociology','medicine','engineering','agriculture','tourism','fashion'];
+        topics.forEach(l => {
+            const label = document.createElement('div');
+            label.className = 'chaos-label';
+            label.textContent = l.toUpperCase();
+            label.style.cssText = `left:${Math.random()*75+10}%;top:${Math.random()*75+10}%;opacity:${0.4+Math.random()*0.4};font-size:${0.55 + Math.random()*0.35}rem;font-weight:${Math.random()>0.5?'bold':'normal'};`;
+            chaos.appendChild(label);
+        });
+        
+        // Vocabulary words - scattered everywhere
+        const vocab = ['sustainable','government','society','individual','regulation','innovation','traditional','economic','development','responsibility','community','infrastructure','inequality','prosperity','consequences','environment','technology','efficiency','productivity','globalization','urbanization','consumption','resources','policy','implementation','benefits','drawbacks','advantages','disadvantages','furthermore','however','nevertheless','moreover','therefore','significantly','approximately','predominantly','substantially','increasingly','effectively','particularly','essentially','fundamentally','consequently','subsequently','alternatively','respectively','simultaneously','predominantly','comprehensive'];
+        vocab.forEach(w => {
+            const label = document.createElement('div');
+            label.className = 'chaos-label';
+            label.textContent = w;
+            label.style.cssText = `left:${Math.random()*85+5}%;top:${Math.random()*85+5}%;opacity:${0.3+Math.random()*0.4};font-size:${0.45 + Math.random()*0.25}rem;color:${['#f87171','#fbbf24','#a78bfa','#60a5fa','#94a3b8'][Math.floor(Math.random()*5)]};`;
+            chaos.appendChild(label);
+        });
+        
+        // Grammar patterns
+        const grammar = ['present perfect','passive voice','conditionals','relative clauses','reported speech','modal verbs','gerunds','infinitives','comparatives','superlatives','articles','prepositions','conjunctions','tense consistency','subject-verb agreement'];
+        grammar.forEach(g => {
+            const label = document.createElement('div');
+            label.className = 'chaos-label';
+            label.textContent = g;
+            label.style.cssText = `left:${Math.random()*80+10}%;top:${Math.random()*80+10}%;opacity:${0.35+Math.random()*0.3};font-size:0.5rem;color:#fbbf24;font-style:italic;`;
+            chaos.appendChild(label);
+        });
+        
+        // === KALEIDO SIDE ===
+        const tensions = [
+            { id: 'A', name: 'Material vs Sustain', x: 120, y: 60 },
+            { id: 'B', name: 'Individual vs Collective', x: 320, y: 60 },
+            { id: 'C', name: 'Progress vs Tradition', x: 520, y: 60 },
+        ];
+        
+        const povs = [
+            { id: 'a1', name: 'Pro-Growth', tensions: ['A'], power: 8, x: 60, y: 230 },
+            { id: 'a2', name: 'Pro-Sustain', tensions: ['A'], power: 7, x: 160, y: 230 },
+            { id: 'a3', name: 'Balance', tensions: ['A'], power: 5, x: 110, y: 310 },
+            { id: 'b1', name: 'Pro-Freedom', tensions: ['B'], power: 7, x: 270, y: 230 },
+            { id: 'b2', name: 'Pro-Regulate', tensions: ['B'], power: 6, x: 370, y: 230 },
+            { id: 'b3', name: 'Targeted', tensions: ['B'], power: 4, x: 320, y: 310 },
+            { id: 'c1', name: 'Pro-Progress', tensions: ['C'], power: 6, x: 480, y: 230 },
+            { id: 'c2', name: 'Pro-Tradition', tensions: ['C'], power: 5, x: 580, y: 230 },
+            { id: 'c3', name: 'Selective', tensions: ['C'], power: 4, x: 530, y: 310 },
+            // Shared high-power POVs
+            { id: 'ab', name: 'Fair Distribution', tensions: ['A','B'], power: 10, x: 215, y: 270 },
+            { id: 'bc', name: 'Regulated Innovation', tensions: ['B','C'], power: 9, x: 425, y: 270 },
+            { id: 'ac', name: 'Sustainable Progress', tensions: ['A','C'], power: 8, x: 320, y: 350 },
+        ];
+        
+        const questions = [
+            { text: "Should governments prioritize growth over environment?", povs: ['a1','a2','ab'] },
+            { text: "Is renewable energy worth higher cost?", povs: ['a2','a3'] },
+            { text: "Should companies be fined for pollution?", povs: ['a2','ab'] },
+            { text: "Are carbon taxes effective?", povs: ['a2','a3','ab'] },
+            { text: "Should plastic bags be banned?", povs: ['a2'] },
+            { text: "Is green tech economically viable?", povs: ['a1','a3','ac'] },
+            { text: "Should developing nations sacrifice growth?", povs: ['a1','a2','a3'] },
+            { text: "Should governments regulate social media?", povs: ['b2','b3','bc'] },
+            { text: "Is universal basic income good?", povs: ['b1','b2','ab'] },
+            { text: "Should vaccinations be mandatory?", povs: ['b2','b3'] },
+            { text: "Is privacy more important than security?", povs: ['b1','b3'] },
+            { text: "Should wealthy pay more taxes?", povs: ['b2','ab'] },
+            { text: "Is censorship ever justified?", povs: ['b1','b2','b3'] },
+            { text: "Is technology making us less social?", povs: ['c1','c2','bc'] },
+            { text: "Should traditional crafts be preserved?", povs: ['c2','c3'] },
+            { text: "Are online degrees as valuable?", povs: ['c1','c3'] },
+            { text: "Is globalization destroying cultures?", povs: ['c2','ac'] },
+            { text: "Should schools teach coding vs history?", povs: ['c1','c2','c3'] },
+            { text: "Is AI a threat to creative jobs?", povs: ['c1','c2','bc'] },
+            { text: "Should billionaires fund green initiatives?", povs: ['ab','a2','b2'] },
+            { text: "Should governments force sustainability?", povs: ['ab','a2'] },
+            { text: "Are carbon credits fair?", povs: ['ab','a3','b3'] },
+            { text: "Is wealth redistribution good for environment?", povs: ['ab'] },
+            { text: "Should AI development be regulated?", povs: ['bc','b2','c3'] },
+            { text: "Is social media regulation limiting progress?", povs: ['bc','b1','c1'] },
+            { text: "Should tech companies be broken up?", povs: ['bc','b2'] },
+            { text: "Should there be age limits for social media?", povs: ['bc','b3','c3'] },
+            { text: "Should we genetically modify crops?", povs: ['ac','a3','c1'] },
+            { text: "Are lab-grown meats the future?", povs: ['ac','c1'] },
+            { text: "Is space exploration worth environmental cost?", povs: ['ac','a1','c1'] },
+            { text: "Are traditional farming methods sustainable?", povs: ['ac','a2','c2'] },
+        ];
+        
+        // Position questions
+        questions.forEach((q, i) => {
+            const col = i % 8;
+            const row = Math.floor(i / 8);
+            q.x = 80 + col * 75;
+            q.y = 460 + row * 55;
+            q.shared = q.povs.some(p => povs.find(x=>x.id===p)?.tensions.length > 1);
+        });
+        
+        let learnedTensions = new Set();
+        const inner = document.getElementById('kaleidoInner');
+        const svg = document.getElementById('edgesSvg');
+        svg.setAttribute('width', '2000');
+        svg.setAttribute('height', '1500');
+        
+        // Create tension nodes
+        tensions.forEach(t => {
+            const el = document.createElement('div');
+            el.className = 'tension-node';
+            el.id = `t-${t.id}`;
+            el.style.left = t.x + 'px';
+            el.style.top = t.y + 'px';
+            el.innerHTML = `<div class="tension-id">${t.id}</div><div class="tension-name">${t.name}</div>`;
+            makeDraggable(el, t);
+            el.addEventListener('tap', () => toggleTension(t.id));
+            inner.appendChild(el);
+        });
+        
+        // Create POV nodes
+        povs.forEach(p => {
+            const el = document.createElement('div');
+            el.className = 'pov-node';
+            el.id = `p-${p.id}`;
+            el.style.left = p.x + 'px';
+            el.style.top = p.y + 'px';
+            el.innerHTML = `${p.name}<div class="pov-power">→${p.power}q</div>`;
+            makeDraggable(el, p);
+            inner.appendChild(el);
+        });
+        
+        // Create question dots
+        questions.forEach((q, i) => {
+            const el = document.createElement('div');
+            el.className = 'q-dot' + (q.shared ? ' shared' : '');
+            el.id = `q-${i}`;
+            el.style.left = q.x + 'px';
+            el.style.top = q.y + 'px';
+            el.addEventListener('mouseenter', e => showTooltip(e, q));
+            el.addEventListener('mouseleave', hideTooltip);
+            makeDraggable(el, q);
+            inner.appendChild(el);
+        });
+        
+        // Pan & zoom
+        const canvas = document.getElementById('kaleidoCanvas');
+        let scale = 0.85, panX = 20, panY = 10, isPanning = false, startX, startY;
+        
+        function updateTransform() {
+            inner.style.transform = `translate(${panX}px,${panY}px) scale(${scale})`;
+        }
+        updateTransform();
+        
+        canvas.addEventListener('mousedown', e => {
+            if (e.target === canvas) {
+                isPanning = true;
+                startX = e.clientX - panX;
+                startY = e.clientY - panY;
+            }
+        });
+        canvas.addEventListener('mousemove', e => {
+            if (isPanning) {
+                panX = e.clientX - startX;
+                panY = e.clientY - startY;
+                updateTransform();
+            }
+        });
+        canvas.addEventListener('mouseup', () => isPanning = false);
+        canvas.addEventListener('wheel', e => {
+            e.preventDefault();
+            scale = Math.min(Math.max(0.4, scale * (e.deltaY > 0 ? 0.9 : 1.1)), 1.5);
+            updateTransform();
+        });
+        
+        function makeDraggable(el, obj) {
+            let dragging = false, dx, dy, ox, oy;
+            el.addEventListener('mousedown', e => {
+                e.stopPropagation();
+                dragging = true;
+                dx = e.clientX; dy = e.clientY;
+                ox = obj.x; oy = obj.y;
+                el.style.zIndex = 1000;
+            });
+            document.addEventListener('mousemove', e => {
+                if (!dragging) return;
+                obj.x = ox + (e.clientX - dx) / scale;
+                obj.y = oy + (e.clientY - dy) / scale;
+                el.style.left = obj.x + 'px';
+                el.style.top = obj.y + 'px';
+                drawEdges();
+            });
+            document.addEventListener('mouseup', e => {
+                if (dragging) {
+                    dragging = false;
+                    el.style.zIndex = '';
+                    if (Math.abs(e.clientX - dx) < 5 && Math.abs(e.clientY - dy) < 5) {
+                        el.dispatchEvent(new Event('tap'));
+                    }
+                }
+            });
+        }
+        
+        function drawEdges() {
+            svg.innerHTML = '';
+            
+            // Tension → POV edges
+            povs.forEach(p => {
+                const pEl = document.getElementById(`p-${p.id}`);
+                const px = p.x + pEl.offsetWidth / 2;
+                const py = p.y;
+                
+                p.tensions.forEach(tId => {
+                    const t = tensions.find(x => x.id === tId);
+                    const tEl = document.getElementById(`t-${t.id}`);
+                    const tx = t.x + tEl.offsetWidth / 2;
+                    const ty = t.y + tEl.offsetHeight;
+                    const active = learnedTensions.has(tId);
+                    
+                    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                    line.setAttribute('x1', tx);
+                    line.setAttribute('y1', ty);
+                    line.setAttribute('x2', px);
+                    line.setAttribute('y2', py);
+                    line.setAttribute('class', `edge-tp ${active ? 'active' : ''}`);
+                    svg.appendChild(line);
+                });
+            });
+            
+            // POV → Question edges
+            questions.forEach((q, i) => {
+                q.povs.forEach(povId => {
+                    const p = povs.find(x => x.id === povId);
+                    const pEl = document.getElementById(`p-${p.id}`);
+                    const px = p.x + pEl.offsetWidth / 2;
+                    const py = p.y + pEl.offsetHeight;
+                    const active = p.tensions.some(tId => learnedTensions.has(tId));
+                    
+                    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                    line.setAttribute('x1', px);
+                    line.setAttribute('y1', py);
+                    line.setAttribute('x2', q.x + 5);
+                    line.setAttribute('y2', q.y + 5);
+                    line.setAttribute('class', `edge-pq ${active ? 'active' : ''}`);
+                    if (active) line.style.stroke = '#4ade80';
+                    svg.appendChild(line);
+                });
+            });
+        }
+        
+        function toggleTension(id) {
+            if (learnedTensions.has(id)) learnedTensions.delete(id);
+            else learnedTensions.add(id);
+            updateState();
+        }
+        
+        function updateState() {
+            tensions.forEach(t => {
+                document.getElementById(`t-${t.id}`).classList.toggle('learned', learnedTensions.has(t.id));
+            });
+            povs.forEach(p => {
+                const active = p.tensions.some(tId => learnedTensions.has(tId));
+                document.getElementById(`p-${p.id}`).classList.toggle('active', active);
+            });
+            questions.forEach((q, i) => {
+                const lit = q.povs.some(povId => {
+                    const p = povs.find(x => x.id === povId);
+                    return p.tensions.some(tId => learnedTensions.has(tId));
+                });
+                document.getElementById(`q-${i}`).classList.toggle('lit', lit);
+            });
+            drawEdges();
+        }
+        
+        const tooltip = document.getElementById('tooltip');
+        function showTooltip(e, q) {
+            const povNames = q.povs.map(pId => povs.find(p => p.id === pId)?.name).join(', ');
+            tooltip.innerHTML = `<div class="q-text">"${q.text}"</div><div class="q-meta">POVs: ${povNames}</div>`;
+            tooltip.style.display = 'block';
+            tooltip.style.left = (e.pageX + 10) + 'px';
+            tooltip.style.top = (e.pageY + 10) + 'px';
+        }
+        function hideTooltip() { tooltip.style.display = 'none'; }
+        
+        drawEdges();
+        
+        // Auto demo
+        let demoIdx = 0;
+        const order = ['A','B','C'];
+        function demo() {
+            if (demoIdx < order.length) {
+                toggleTension(order[demoIdx]);
+                demoIdx++;
+                setTimeout(demo, 1500);
+            } else {
+                setTimeout(() => {
+                    learnedTensions.clear();
+                    updateState();
+                    demoIdx = 0;
+                    setTimeout(demo, 2000);
+                }, 3000);
+            }
+        }
+        setTimeout(demo, 1500);
+    </script>
+</body>
+</html>
